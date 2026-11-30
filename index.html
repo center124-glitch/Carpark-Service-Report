@@ -1,10 +1,12 @@
 <!DOCTYPE html>
 <!--
-  SBK Service Report v13 (30 พ.ย. 2569) — คู่กับ Code_Service_v3.gs (ยังใช้กับ v2 ได้) — คู่กับ Code_Service_v2.gs (ไม่มีการแก้ฝั่ง Apps Script)
+  SBK Service Report v14 (30 พ.ย. 2569) — คู่กับ Code_Service_v3.gs (ยังใช้กับ v2 ได้) — คู่กับ Code_Service_v2.gs (ไม่มีการแก้ฝั่ง Apps Script)
   PROJECT สรุปย่อ:
    - Sheet: "สรุปยอดรายงาน Service ประจำ ปี. 2569" · แท็บรายเดือน "สรุป Service <ม.ค.> <ปี>" (ลำดับ/รายการ Service/วันที่ 1–31/รวม) + แท็บรายปี "สรุปงาน Service ลูกค้า ปี.2569"
    - 16 รายการ Service · ยอดรายเดือน = ผลรวมช่องวันจากแท็บรายเดือน; เดือนที่แท็บรายเดือนว่าง ใช้ยอดแท็บรายปี (†, ไม่มีรายวัน)
    - API: JSONP action=data (อ่าน) / action=add (บวก/หักยอดลงช่องวัน, กันซ้ำด้วย id)
+  v14: แก้ออกใบรายงานไม่ได้ (html2canvas createPattern error บนกล่องไล่สีที่เล็กกว่า 1px — เกิดเฉพาะบางเครื่อง/บางขนาดฟอนต์):
+       ตรวจขนาดจริงก่อนเรนเดอร์ + โหมดสำรองสีทึบ, หัวข้อยาวไม่ล้นคอลัมน์, ข้อความแจ้งเตือนเป็นภาษาไทยพร้อมปุ่มลองใหม่
   v13: ตรวจ Logic ทั้งชุด + Error Handling — ปีอัตโนมัติ/เลือกปี (เดิมตายตัว 2569), เวลาไทยตามเซิร์ฟเวอร์, ลองเชื่อมต่อซ้ำอัตโนมัติ,
        สถานะการเชื่อมต่อ + ซิงก์อัตโนมัติทุก 3 นาที, กันข้อมูลเก่าทับใหม่, จับคู่จำนวนค้างด้วยเลขลำดับ, กันบันทึกซ้ำเมื่อกดลองใหม่ (id เดิม),
        บันทึกร่างอัตโนมัติ, ตรวจรูปแบบข้อมูลจากชีต + แถบแจ้งข้อสังเกตในชีต, รายงานแบ่งหน้าอัตโนมัติเมื่อรายการมาก, ตรวจยอดรวมสอดคล้องบนรายงาน,
@@ -267,7 +269,7 @@ table.dt{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;fon
 .per{display:flex;gap:6px;align-items:center;min-width:0;flex:1 1 280px}.per input,.per select{flex:1;min-width:0}
 .per .ib{font-size:16px}
 .rx{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rx button{padding:0 14px}
-#rst{font-size:13px}
+#rst{font-size:13px}#rst .rerr{color:var(--ng);font-weight:600}
 .paperW{overflow:hidden;border-radius:14px;background:var(--sf2);padding:12px;border:1px solid var(--bd)}
 .paper{position:relative;margin:0 auto 12px;background:#fff;border-radius:4px;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,.22)}.paper:last-child{margin-bottom:0}
 .paper .pin{position:absolute;left:0;top:0;width:1123px;height:794px;transform-origin:0 0} /* ย่อด้วย transform (ไม่ใช้ zoom ซึ่ง iOS Safari จัดตัวอักษรเพี้ยน) */
@@ -448,7 +450,7 @@ table.dt{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;fon
 <script>
 // ===== CONFIG =====
 const API_URL = 'https://script.google.com/macros/s/AKfycbz4ulN4MWqVrhU8eCd-58YXHxEU4pC24siLZkNSImmjbhBhbEjPS6zrk2N_Mz3IdzNLsQ/exec';
-const APP_VERSION = 'v13', BACKEND_VERSION = 'v3'; // ใช้คู่กับ Code_Service_v3.gs (ยังทำงานกับ v2 ได้ แต่จะขึ้นแถบแนะนำให้อัปเดต)
+const APP_VERSION = 'v14', BACKEND_VERSION = 'v3'; // ใช้คู่กับ Code_Service_v3.gs (ยังทำงานกับ v2 ได้ แต่จะขึ้นแถบแนะนำให้อัปเดต)
 // หัวกระดาษรายงาน — แก้ชื่อหน่วยงานได้ที่นี่ (แสดงบนรายงาน PDF/ภาพ)
 const ORG_NAME = 'ศูนย์การค้าซีคอน บางแค';
 const DEPT_NAME = 'แผนกลานจอดและจราจร';
@@ -530,9 +532,9 @@ const NOISE = /ResizeObserver loop|^Script error\.?$/i;
 window.addEventListener('error', (e) => {
   if (e.filename && /script\.google|googleusercontent/.test(e.filename)) return; // Apps Script ตอบเป็นหน้า HTML — jsonp() แจ้งสาเหตุให้แล้ว
   if (NOISE.test(e.message || '')) return;
-  console.error(e.error || e.message); toast('เกิดข้อผิดพลาดในหน้าเว็บ: ' + (e.message || 'ไม่ทราบสาเหตุ') + ' — ถ้าใช้งานต่อไม่ได้ กรุณารีเฟรชหน้า', 'err', 7000);
+  console.error(e.error || e.message); toast('เกิดข้อผิดพลาดในหน้าเว็บ — ถ้าใช้งานต่อไม่ได้ กรุณารีเฟรชหน้า', 'err', 7000);
 });
-window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); const m = (e.reason && e.reason.message) || ''; if (!NOISE.test(m)) toast(m || 'เกิดข้อผิดพลาดที่ไม่คาดคิด', 'err', 6000); });
+window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); const m = (e.reason && e.reason.message) || ''; if (NOISE.test(m)) return; toast(/[ก-๙]/.test(m) ? m : 'เกิดข้อผิดพลาดที่ไม่คาดคิด — ถ้าใช้งานต่อไม่ได้ กรุณารีเฟรชหน้า', 'err', 6000); }); // ไม่โชว์ข้อความเทคนิคภาษาอังกฤษให้ผู้ใช้
 
 // ===== API (JSONP — fetch ข้าม origin อ่านผล /exec ไม่ได้) =====
 const apiErr = (code, msg, fatal) => Object.assign(new Error(msg), { code, fatal: !!fatal });
@@ -1098,12 +1100,12 @@ const icol = (i) => (i === undefined ? [K.ac, K.ac2] : colOf(i));
 function chartHTML(ch, fs, h) {
   const vals = ch.list.map((x) => x.v || 0), mx = Math.max(1, ...vals), sm = Math.max(7, fs - 2.5);
   if (!ch.list.length || !vals.some((v) => v > 0)) return `<div style="color:${K.mu};font-size:${fs}px;padding:10px 0">ไม่มีข้อมูล</div>`;
-  if (ch.kind === 'h') return ch.list.map((x, k) => { const [c, c2] = icol(x.i); return `<div style="display:flex;align-items:center;gap:6px;margin:${Math.max(2, fs * 0.3)}px 0;font-size:${fs - 1}px"><div style="width:${fs + 5}px;height:${fs + 5}px;border-radius:50%;background:${k < 3 ? ['#f59e0b', '#94a3b8', '#b45309'][k] : '#e2e8f0'};color:${k < 3 ? '#fff' : K.mu};font-size:${fs - 3}px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">${k + 1}</div><div style="width:128px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.l)}</div><div style="flex:1;background:#eef2f8;height:${fs + 1}px;border-radius:${fs}px"><div style="width:${Math.max(2, (x.v / mx) * 100)}%;height:${fs + 1}px;border-radius:${fs}px;background:linear-gradient(90deg,${c},${c2})"></div></div><div style="width:44px;text-align:right;font-weight:700;color:${c}">${fmt(x.v)}</div></div>`; }).join('');
+  if (ch.kind === 'h') return ch.list.map((x, k) => { const [c, c2] = icol(x.i); return `<div style="display:flex;align-items:center;gap:6px;margin:${Math.max(2, fs * 0.3)}px 0;font-size:${fs - 1}px"><div style="width:${fs + 5}px;height:${fs + 5}px;border-radius:50%;background:${k < 3 ? ['#f59e0b', '#94a3b8', '#b45309'][k] : '#e2e8f0'};color:${k < 3 ? '#fff' : K.mu};font-size:${fs - 3}px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">${k + 1}</div><div style="width:128px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.l)}</div><div style="flex:1;background:#eef2f8;height:${fs + 1}px;border-radius:${fs}px"><div style="width:${Math.max(2, (x.v / mx) * 100)}%;min-width:3px;height:${fs + 1}px;border-radius:${fs}px;background:linear-gradient(90deg,${c},${c2})"></div></div><div style="width:44px;text-align:right;font-weight:700;color:${c}">${fmt(x.v)}</div></div>`; }).join('');
   const many = ch.list.length > 20;
   return `<div style="display:flex;align-items:flex-end;gap:${many ? 2 : 8}px;height:${h}px;border-bottom:2px solid ${K.bd2};padding:0 2px;background:linear-gradient(180deg,#ffffff,#f5f8fd)">${ch.list.map((x) => { const pk = x.v === mx; return `<div style="flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center"><div style="font-size:${sm}px;line-height:1.2;white-space:nowrap;font-weight:${pk ? 700 : 400};color:${pk ? '#c2410c' : K.tx}">${x.v ? fmt(x.v) : x.v === null ? '' : '0'}</div><div style="width:${many ? 100 : 70}%;height:${x.v ? Math.max(2, (x.v / mx) * (h - 18)) : 0}px;border-radius:${many ? 2 : 4}px ${many ? 2 : 4}px 0 0;background:${pk ? 'linear-gradient(180deg,#fbbf24,#f97316)' : 'linear-gradient(180deg,#38bdf8,#2563eb)'}"></div></div>`; }).join('')}</div>`
     + `<div style="display:flex;gap:${many ? 2 : 8}px;padding:2px 2px 0">${ch.list.map((x) => `<div style="flex:1;min-width:0;text-align:center;font-size:${sm}px;line-height:1.3;color:${x.v === null ? '#b6c0cf' : K.mu};white-space:nowrap">${esc(x.l)}</div>`).join('')}</div>`;
 }
-const secH = (n, t, fs) => { const c = SEC[(n - 1) % SEC.length]; return `<div style="display:flex;align-items:center;gap:8px;font-size:${fs + 1.5}px;font-weight:700;color:${c};margin:${Math.round(fs * 0.85)}px 0 ${Math.round(fs * 0.45)}px"><span style="display:inline-flex;align-items:center;justify-content:center;width:${fs + 9}px;height:${fs + 9}px;border-radius:50%;background:linear-gradient(135deg,${c},${hexA(c, 0.7)});color:#fff;font-size:${fs}px;flex:none">${n}</span><span style="white-space:nowrap">${esc(t)}</span><span style="flex:1;height:2px;background:linear-gradient(90deg,${hexA(c, 0.45)},rgba(255,255,255,0))"></span></div>`; };
+const secH = (n, t, fs) => { const c = SEC[(n - 1) % SEC.length]; return `<div style="display:flex;align-items:center;gap:8px;font-size:${fs + 1.5}px;font-weight:700;color:${c};margin:${Math.round(fs * 0.85)}px 0 ${Math.round(fs * 0.45)}px"><span style="display:inline-flex;align-items:center;justify-content:center;width:${fs + 9}px;height:${fs + 9}px;border-radius:50%;background:linear-gradient(135deg,${c},${hexA(c, 0.7)});color:#fff;font-size:${fs}px;flex:none">${n}</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${esc(t)}</span><span style="flex:1 0 12px;min-width:12px;height:2px;background:linear-gradient(90deg,${hexA(c, 0.45)},rgba(255,255,255,0))"></span></div>`; };
 function letterhead(R, fs) {
   const sm = Math.max(7.5, fs - 1.5);
   return `<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 16px;border-radius:12px;background:linear-gradient(120deg,#1e3a8a,#2563eb 55%,#0891b2);color:#fff">
@@ -1128,7 +1130,7 @@ function tableHTML(R, fs, rows = R.rows, last = true) {
   const chg = (c, pv) => { if (pv === null || pv === undefined) return '-'; const d = c - pv; return d === 0 ? '0' : `<span style="display:inline-block;padding:0 6px;border-radius:8px;font-weight:700;color:${d > 0 ? K.up : K.dn};background:${d > 0 ? '#dcfce7' : '#fee2e2'}">${d > 0 ? '▲ ' : '▼ '}${fmt(Math.abs(d))}</span>`; };
   const rank = (k) => (!k ? '-' : k <= 3 ? `<span style="display:inline-block;min-width:${fs + 8}px;padding:0 4px;border-radius:9px;font-weight:700;color:#fff;background:${['#f59e0b', '#94a3b8', '#b45309'][k - 1]}">${k}</span>` : k);
   const name = (r) => { const [c, c2] = icol(r.i); return `<span style="display:inline-block;width:${Math.max(7, fs - 3)}px;height:${Math.max(7, fs - 3)}px;border-radius:50%;margin-right:6px;background:linear-gradient(135deg,${c},${c2})"></span>${esc(r.name)}`; };
-  const share = (r) => { const w = R.total ? (r.t / R.total) * 100 : 0, [c, c2] = icol(r.i); return `<div style="position:relative">${pct(r.t, R.total)}<div style="height:3px;border-radius:3px;background:#eef2f8;margin-top:1px"><div style="width:${Math.max(r.t ? 2 : 0, w)}%;height:3px;border-radius:3px;background:linear-gradient(90deg,${c},${c2})"></div></div></div>`; };
+  const share = (r) => { const w = R.total ? (r.t / R.total) * 100 : 0, [c, c2] = icol(r.i); return `<div style="position:relative">${pct(r.t, R.total)}<div style="height:3px;border-radius:3px;background:#eef2f8;margin-top:1px">${r.t ? `<div style="width:${w}%;min-width:2px;height:3px;border-radius:3px;background:linear-gradient(90deg,${c},${c2})"></div>` : ''}</div></div>`; };
   const mxv = R.single ? 1 : Math.max(1, ...R.rows.flatMap((r) => r.v.map((v) => v || 0))); // สเกลสีจากทุกแถว (ไม่ใช่เฉพาะหน้านี้) — สีเทียบกันได้ข้ามหน้า
   const heat = (v) => (v ? `background:${hexA('#2563eb', (0.06 + (v / mxv) * 0.34).toFixed(2))};` : ''); // ไล่เฉดช่องตามค่า
   const P = R.single && R.prevSingle;
@@ -1229,6 +1231,21 @@ function mountPages(R) {
   return pages;
 }
 const toBlobP = (cv, type, q) => new Promise((res) => cv.toBlob(res, type, q));
+// html2canvas 1.4.1 พังเมื่อพื้นหลังไล่สี (gradient) อยู่บนกล่องที่กว้าง/สูงไม่ถึง 1px: มันสร้าง canvas ขนาดทศนิยม → ปัดเป็น 0 → createPattern error
+// ขนาดจริงขึ้นกับฟอนต์/สเกลจอของแต่ละเครื่อง จึงตรวจจากขนาดที่วางจริงก่อนเรนเดอร์ทุกครั้ง: กล่องเล็กใช้สีทึบแทน (หน้าตาเหมือนเดิม) · all=true = เปลี่ยนทุกกล่อง (โหมดสำรอง)
+const firstColor = (bg) => (String(bg).match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/i) || ['transparent'])[0];
+function safeGradients(root, all) {
+  root.querySelectorAll('[style*="gradient"]').forEach((el) => {
+    const r = el.getBoundingClientRect(); if (!all && r.width >= 1.5 && r.height >= 1.5) return;
+    const bg = el.style.background || el.style.backgroundImage; el.style.background = r.width < 0.5 || r.height < 0.5 ? 'transparent' : firstColor(bg);
+  });
+}
+function friendlyErr(e) { // แปลงข้อความเทคนิคภาษาอังกฤษเป็นภาษาไทยที่บอกวิธีแก้
+  const m = String((e && e.message) || e || '');
+  if (/createPattern|canvas|toBlob|memory|allocation/i.test(m)) return 'เบราว์เซอร์วาดภาพรายงานไม่สำเร็จ — กด “ลองใหม่” หรือปิดแท็บอื่นแล้วลองอีกครั้ง';
+  if (/font/i.test(m)) return 'โหลดฟอนต์ไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ตแล้วกด “ลองใหม่”';
+  return /[ก-๙]/.test(m) ? m : 'สร้างไฟล์รายงานไม่สำเร็จ (' + m.slice(0, 80) + ') — กด “ลองใหม่”';
+}
 let REP = null, RT = 'month', RTOK = 0, CUR = null, CUR_PAGES = [], PREP = false, PREPW = false;
 const rxState = (on, msg) => { ['#xp', '#xn', '#xj'].forEach((k) => { $(k).disabled = !on; }); $('#rst').innerHTML = msg || ''; };
 function fitPaper() { // กำหนดขนาดกรอบตามสัดส่วน A4 แล้วย่อหน้าจริงด้วย transform:scale — ได้ภาพเหมือนไฟล์ส่งออกทุกอุปกรณ์
@@ -1276,7 +1293,10 @@ async function prepFiles(my) {
     const pdf = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }), png = [], jpg = [];
     for (let k = 0; k < pages.length; k++) {
       if (my !== RTOK) return; // ผู้ใช้เปลี่ยนรายงานแล้ว ทิ้งงานเก่า
-      const cv = await html2canvas(pages[k], { scale: sc, useCORS: true, backgroundColor: '#ffffff', width: 1123, height: 794, windowWidth: 1123 });
+      const opt = { scale: sc, useCORS: true, backgroundColor: '#ffffff', width: 1123, height: 794, windowWidth: 1123, logging: false };
+      safeGradients(pages[k]); let cv;
+      try { cv = await html2canvas(pages[k], opt); }
+      catch (e1) { console.warn('render page ' + (k + 1) + ' → โหมดสำรอง (สีพื้นทึบ)', e1); safeGradients(pages[k], true); cv = await html2canvas(pages[k], opt); } // ลองอีกครั้งแบบไม่มีไล่สีเลย — ไฟล์ต้องออกได้เสมอ
       if (k) pdf.addPage('a4', 'landscape');
       pdf.addImage(cv.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 297, 210);
       const pb = await toBlobP(cv, 'image/png'), jb = await toBlobP(cv, 'image/jpeg', 0.95);
@@ -1284,7 +1304,7 @@ async function prepFiles(my) {
       png.push(pb); jpg.push(jb); cv.width = cv.height = 0; // คืนหน่วยความจำ canvas ทันที
     }
     if (my === RTOK) { REP = { name: R.file, n: pages.length, pdf: pdf.output('blob'), png, jpg }; swapPreview(jpg); rxState(true, '✅ พร้อมส่งออก · ' + pages.length + ' หน้า' + (pages.length > 1 ? ' (PDF รวมทุกหน้า · ภาพแยกไฟล์ละหน้า)' : '')); }
-  } catch (e) { console.error(e); if (my === RTOK) rxState(false, '⛔ เตรียมไฟล์ไม่สำเร็จ: ' + esc(e.message || 'ไม่ทราบสาเหตุ') + ' <button id="rRetry" style="min-height:34px;margin-left:6px">ลองใหม่</button>'); }
+  } catch (e) { console.error(e); if (my === RTOK) rxState(false, '<span class="rerr">⛔ ' + esc(friendlyErr(e)) + '</span> <button id="rRetry" style="min-height:34px;margin-left:6px">🔄 ลองใหม่</button>'); }
   finally { PREP = false; EXP_BUSY = false; if (PREPW) { PREPW = false; prepFiles(RTOK); } }
 }
 function rpClear() { REP = null; rxState(false, ''); PURLS.forEach((u) => URL.revokeObjectURL(u)); PURLS = []; }
