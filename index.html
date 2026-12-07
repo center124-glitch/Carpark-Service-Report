@@ -1,10 +1,13 @@
 <!DOCTYPE html>
 <!--
-  SBK Service Report v14 (30 พ.ย. 2569) — คู่กับ Code_Service_v3.gs (ยังใช้กับ v2 ได้) — คู่กับ Code_Service_v2.gs (ไม่มีการแก้ฝั่ง Apps Script)
+  SBK Service Report v15 (3 ธ.ค. 2569) — คู่กับ Code_Service_v4.gs (ยังใช้กับ v3/v2 ได้)
   PROJECT สรุปย่อ:
    - Sheet: "สรุปยอดรายงาน Service ประจำ ปี. 2569" · แท็บรายเดือน "สรุป Service <ม.ค.> <ปี>" (ลำดับ/รายการ Service/วันที่ 1–31/รวม) + แท็บรายปี "สรุปงาน Service ลูกค้า ปี.2569"
    - 16 รายการ Service · ยอดรายเดือน = ผลรวมช่องวันจากแท็บรายเดือน; เดือนที่แท็บรายเดือนว่าง ใช้ยอดแท็บรายปี (†, ไม่มีรายวัน)
    - API: JSONP action=data (อ่าน) / action=add (บวก/หักยอดลงช่องวัน, กันซ้ำด้วย id)
+  v15: ปีใหม่อัตโนมัติ (คู่ Code v4) — ระบบสร้างไฟล์ชีตปี 2570, 2571, … ให้เองจากไฟล์ปีก่อน (ไม่ต้องสร้าง/วางไฟล์ใหม่)
+       ม.ค. เทียบ ธ.ค. ปีก่อน (รายงานเดือน/วัน/สัปดาห์ + แดชบอร์ด), รายงานปีเทียบปีก่อนช่วงเดียวกัน, ลิงก์เปิดชีตของปีที่หัวเว็บ,
+       แจ้งเมื่อระบบสร้างแท็บเดือนใหม่ให้
   v14: แก้ออกใบรายงานไม่ได้ (html2canvas createPattern error บนกล่องไล่สีที่เล็กกว่า 1px — เกิดเฉพาะบางเครื่อง/บางขนาดฟอนต์):
        ตรวจขนาดจริงก่อนเรนเดอร์ + โหมดสำรองสีทึบ, หัวข้อยาวไม่ล้นคอลัมน์, ข้อความแจ้งเตือนเป็นภาษาไทยพร้อมปุ่มลองใหม่
   v13: ตรวจ Logic ทั้งชุด + Error Handling — ปีอัตโนมัติ/เลือกปี (เดิมตายตัว 2569), เวลาไทยตามเซิร์ฟเวอร์, ลองเชื่อมต่อซ้ำอัตโนมัติ,
@@ -450,7 +453,7 @@ table.dt{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;fon
 <script>
 // ===== CONFIG =====
 const API_URL = 'https://script.google.com/macros/s/AKfycbz4ulN4MWqVrhU8eCd-58YXHxEU4pC24siLZkNSImmjbhBhbEjPS6zrk2N_Mz3IdzNLsQ/exec';
-const APP_VERSION = 'v14', BACKEND_VERSION = 'v3'; // ใช้คู่กับ Code_Service_v3.gs (ยังทำงานกับ v2 ได้ แต่จะขึ้นแถบแนะนำให้อัปเดต)
+const APP_VERSION = 'v15', BACKEND_VERSION = 'v4'; // ใช้คู่กับ Code_Service_v4.gs (สร้างไฟล์ปีใหม่อัตโนมัติ) · ยังทำงานกับ v2/v3 ได้ แต่จะขึ้นแถบแนะนำให้อัปเดต
 // หัวกระดาษรายงาน — แก้ชื่อหน่วยงานได้ที่นี่ (แสดงบนรายงาน PDF/ภาพ)
 const ORG_NAME = 'ศูนย์การค้าซีคอน บางแค';
 const DEPT_NAME = 'แผนกลานจอดและจราจร';
@@ -555,7 +558,7 @@ function jsonp(params, timeout = 20000) {
 let BACKEND_SEEN = {}; // ค่าเริ่มต้นไม่ซ้ำกับค่าใด ๆ — v2 ไม่ส่ง version (undefined) ก็ต้องถูกตรวจ
 function backendCheck(v) {
   if (BACKEND_SEEN === v) return; BACKEND_SEEN = v;
-  sysMsg('ver', v === BACKEND_VERSION ? null : '⚙️ Apps Script ที่เชื่อมอยู่เป็นรุ่น <b>' + esc(v || 'v2 หรือเก่ากว่า') + '</b> — แอปยังใช้งานได้ แต่แนะนำอัปเดตเป็น <b>Code_Service_' + BACKEND_VERSION + '.gs</b> (Deploy → Manage deployments → Edit → New version) เพื่อเปิดการกันบันทึกซ้ำแบบถาวร การตรวจความถูกต้องของชีต และรองรับปีใหม่', 'warn');
+  sysMsg('ver', v === BACKEND_VERSION ? null : '⚙️ Apps Script ที่เชื่อมอยู่เป็นรุ่น <b>' + esc(v || 'v2 หรือเก่ากว่า') + '</b> — แอปยังใช้งานได้ แต่แนะนำอัปเดตเป็น <b>Code_Service_' + BACKEND_VERSION + '.gs</b> (Deploy → Manage deployments → Edit → New version) เพื่อให้ระบบสร้างไฟล์ชีตปีใหม่ (2570 เป็นต้นไป) ให้อัตโนมัติ และเทียบยอดข้ามปีได้', 'warn');
 }
 // เรียก API: ลองซ้ำอัตโนมัติเฉพาะปัญหาเครือข่าย (ข้อผิดพลาดจากข้อมูลลองซ้ำไม่ช่วย) · การเขียนลองซ้ำได้ปลอดภัยเพราะใช้ id เดิม
 async function api(params, { timeout = 20000, retries = 0 } = {}) {
@@ -579,6 +582,9 @@ let D = null, Q = [], C1 = null, C2 = null, TAB = 1, LOAD_SEQ = 0, DHASH = '', L
 const S = { from: 1, to: 12, item: 0, hide: false, q: '', sort: 'no', dir: 1 }; // เริ่มต้นเรียงตาม “ลำดับ” เหมือนในชีต
 const dv = (m, i, d) => { const mo = D && D.months[m - 1]; return mo && mo.daily && mo.daily[i] && !isFut(m, d) ? mo.daily[i][d - 1] : null; }; // null = ไม่มีข้อมูลรายวัน
 const dvDate = (dt, i) => (dt.getFullYear() + 543 === YEAR ? dv(dt.getMonth() + 1, i, dt.getDate()) : null);
+// ใช้เฉพาะ “ช่วงก่อนหน้า” ในการเปรียบเทียบ: 1 ม.ค. เทียบ 31 ธ.ค. ปีก่อน, สัปดาห์แรกของปีเทียบสัปดาห์สุดท้ายของปีก่อน (ข้อมูลจาก D.prev ที่ Code v4 ส่งมา)
+const dvAny = (dt, i) => { if (dt.getFullYear() + 543 === YEAR) return dvDate(dt, i); const p = D && D.prev && D.prev.dec;
+  return p && p.daily && dt.getFullYear() + 543 === D.prev.year && dt.getMonth() === 11 ? p.daily[i][dt.getDate() - 1] : null; };
 const qByNo = () => { const o = {}; if (D) D.items.forEach((it, i) => { if (Q[i] > 0) o[it.no] = Q[i]; }); return o; };
 function setConn(st, msg) {
   const el = $('#conn'); if (!el) return;
@@ -604,9 +610,19 @@ function normalizeData(d) {
     } else counts = keep.map((it) => num(mo.counts && mo.counts[it.i]));
     return { m: k + 1, src, counts, daily, sheet: mo.sheet || null };
   });
+  // สรุปปีก่อน (Code v4): จัดเรียงตาม “เลขลำดับ” ให้ตรงรายการปีนี้ — ใช้เทียบ ม.ค. กับ ธ.ค. ปีก่อน และเทียบปีต่อปี
+  let prev = null; const P = d.prev;
+  if (P && +P.year === y - 1 && Array.isArray(P.monthTotals)) {
+    const dc = P.dec || {}, dd = Array.isArray(dc.daily) ? dc.daily : null;
+    prev = { year: y - 1, monthTotals: Array.from({ length: 12 }, (_, k) => num(P.monthTotals[k])), monthSrc: Array.from({ length: 12 }, (_, k) => (Array.isArray(P.monthSrc) && P.monthSrc[k]) || 'none'),
+      dec: { src: ['monthly', 'yearly', 'none'].includes(dc.src) ? dc.src : 'none', counts: keep.map((it) => num(dc.counts && dc.counts[it.i])),
+        daily: dd ? keep.map((it) => Array.from({ length: 31 }, (_, j) => (Array.isArray(dd[it.i]) ? num(dd[it.i][j]) : 0))) : null } };
+    if (prev.dec.daily) prev.dec.counts = prev.dec.daily.map(sumA);
+  }
   if (badDay) warn.push({ type: 'bad_day', msg: 'พบตัวเลขในวันที่ไม่มีจริง ' + badDay + ' ช่อง (เช่น 31 ก.ย.) — ไม่นำมานับ กรุณาลบออกจากชีต' });
   return { year: y, items: keep.map(({ no, name }) => ({ no, name })), months, warnings: warn, updated: d.updated || '',
-    sheetName: d.sheetName || 'สรุปยอดรายงาน Service ประจำ ปี. ' + y, years: Array.isArray(d.years) ? d.years.map(Number).filter((v) => v > 2500 && v < 2700) : [] };
+    sheetName: d.sheetName || 'สรุปยอดรายงาน Service ประจำ ปี. ' + y, years: Array.isArray(d.years) ? d.years.map(Number).filter((v) => v > 2500 && v < 2700) : [], prev,
+    sheetUrl: /^https:\/\/docs\.google\.com\//.test(d.sheetUrl || '') ? d.sheetUrl : '' };
 }
 function warnBanner() {
   const W = (D && D.warnings) || [];
@@ -622,7 +638,7 @@ async function load(silent, fresh) {
     // คงจำนวนที่กรอกค้างไว้โดยจับคู่ “เลขลำดับ” ไม่ใช่ตำแหน่ง — ชีตเพิ่ม/สลับรายการ ยอดจะไม่ไปลงผิดรายการ
     const keepQ = D ? qByNo() : KEEPQ; D = nd; DHASH = h; Q = D.items.map((it) => Math.min(999, keepQ[it.no] || 0)); KEEPQ = {};
     LAST_SYNC = Date.now(); LOAD_ERR = null; setConn('ok');
-    $('#upd').textContent = 'ปี ' + D.year + ' · ' + D.sheetName;
+    $('#upd').innerHTML = 'ปี ' + D.year + ' · ' + (D.sheetUrl ? '<a href="' + esc(D.sheetUrl) + '" target="_blank" rel="noopener" title="เปิดไฟล์ Google Sheet ของปีนี้">' + esc(D.sheetName) + ' ↗</a>' : esc(D.sheetName));
     yearOptions();
     if (first) { initFilters(); restoreDraft(); } else if (changed) refreshItemFilter();
     if (first || changed) { renderRec(first); if (TAB === 2) renderDash(); if (TAB === 3) showReport(); } else updSummary();
@@ -801,14 +817,14 @@ async function save() {
   const s = selDate(), sign = NEG ? -1 : 1, yr = D.year;
   if (!s) return toast('กรุณาเลือกวันที่ให้ถูกต้อง', 'warn');
   APP_BUSY = true; const ok = $('#mOk'), cc = $('#mCancel'); ok.disabled = true; cc.disabled = true;
-  let n = 0, dup = 0, err = null, unsure = false;
+  let n = 0, dup = 0, err = null, unsure = false, made = null;
   try {
     for (let k = 0; k < TODO.length; k++) {
       const x = TODO[k], cell = $('#ms' + k);
       ok.innerHTML = '<span class="spin"></span> กำลังบันทึก ' + (k + 1) + '/' + TODO.length; cell.innerHTML = '<span class="spin d"></span>';
       try {
         const r = await api({ action: 'add', year: yr, month: s.m, day: s.d, item: x.it.no, qty: sign * x.q, id: x.id }, { timeout: 30000, retries: 1 }); // ลองซ้ำด้วย id เดิม = ปลอดภัย
-        pendDone(x.k); Q[x.i] = 0; n++; if (r.duplicate) dup++; cell.textContent = '✅';
+        pendDone(x.k); Q[x.i] = 0; n++; if (r.duplicate) dup++; cell.textContent = '✅'; if (r.madeTab) made = r.madeTab;
         const mo = D && D.year === yr && D.months[s.m - 1], nv = +r.newValue; // แสดงยอดใหม่ทันทีจากค่าที่เซิร์ฟเวอร์ยืนยัน
         if (mo && mo.daily && mo.daily[x.i] && Number.isFinite(nv)) { mo.daily[x.i][s.d - 1] = nv; mo.counts[x.i] = sumA(mo.daily[x.i]); }
       } catch (e) { cell.textContent = '⛔'; err = x.it.name + ': ' + e.message; unsure = ['TIMEOUT', 'NETWORK', 'NO_CALLBACK'].includes(e.code); break; } // หยุดที่รายการแรกที่ผิด — รายการที่เหลือคงจำนวนไว้
@@ -817,6 +833,7 @@ async function save() {
   if (!err) {
     toast((NEG ? 'หักยอดสำเร็จ ' : 'บันทึกสำเร็จ ') + n + ' รายการ (' + s.d + ' ' + MF[s.m - 1] + ' ' + (s.y + 543) + ')' + (dup ? ' · ' + dup + ' รายการถูกบันทึกไว้แล้วจากครั้งก่อน (ไม่บวกซ้ำ)' : ''));
     $('#mdl').classList.add('hide'); setMode(false); confetti();
+    if (made) setTimeout(() => toast('🗂️ ระบบสร้างแท็บ “' + made + '” ในชีตให้อัตโนมัติแล้ว', 'info', 5000), 1200);
   } else {
     ok.textContent = 'ลองใหม่'; ok.dataset.retry = '1'; ok.disabled = false; cc.textContent = 'ปิด';
     TODO = TODO.filter((x) => Q[x.i] > 0);
@@ -868,9 +885,12 @@ function kpi(c) {
   // เดือนปัจจุบันยังไม่จบ → เทียบ “เฉลี่ยต่อวัน” แทนยอดรวม (เดิมเทียบยอดครึ่งเดือนกับเดือนเต็ม ทำให้ดูเหมือนลดลงเสมอ)
   const T0 = tdy(), partial = (o) => YEAR === T0.getFullYear() + 543 && o.x.m === T0.getMonth() + 1 && T0.getDate() < dIn(o.x.m);
   let mom = '-', momS = 'ต้องมีข้อมูลอย่างน้อย 2 เดือน', cls = '', momL = 'เทียบเดือนก่อนหน้า';
-  if (act.length >= 2) { const l = act[act.length - 1], p = act[act.length - 2]; let d;
-    if (partial(l)) { const el = T0.getDate(), a = l.v / el, b = p.v / dIn(p.x.m); d = ((a - b) / b) * 100; momL = 'เทียบเดือนก่อน (เฉลี่ย/วัน)'; momS = MS[l.x.m - 1] + ' ' + fmt1(a) + '/วัน (ถึงวันที่ ' + el + ') เทียบ ' + MS[p.x.m - 1] + ' ' + fmt1(b) + '/วัน'; }
-    else { d = ((l.v - p.v) / p.v) * 100; momS = MS[l.x.m - 1] + ' (' + fmt(l.v) + ') เทียบ ' + MS[p.x.m - 1] + ' (' + fmt(p.v) + ')'; }
+  // มีแค่ ม.ค. (ต้นปี) → เทียบกับ ธ.ค. ปีก่อนจากไฟล์ปีก่อน (Code v4) ด้วยรายการ/ตัวกรองเดียวกัน
+  const cmpA = act.slice(), lb = (o) => o.x.lbl || MS[o.x.m - 1];
+  if (cmpA.length === 1 && cmpA[0].x.m === 1 && D.prev && D.prev.dec.src !== 'none') { const pv = sumA(c.rows.map((r) => D.prev.dec.counts[r.i] || 0)); if (pv > 0) cmpA.unshift({ x: { m: 12, lbl: 'ธ.ค. ' + D.prev.year }, v: pv }); }
+  if (cmpA.length >= 2) { const l = cmpA[cmpA.length - 1], p = cmpA[cmpA.length - 2]; let d;
+    if (partial(l)) { const el = T0.getDate(), a = l.v / el, b = p.v / dIn(p.x.m); d = ((a - b) / b) * 100; momL = 'เทียบเดือนก่อน (เฉลี่ย/วัน)'; momS = lb(l) + ' ' + fmt1(a) + '/วัน (ถึงวันที่ ' + el + ') เทียบ ' + lb(p) + ' ' + fmt1(b) + '/วัน'; }
+    else { d = ((l.v - p.v) / p.v) * 100; momS = lb(l) + ' (' + fmt(l.v) + ') เทียบ ' + lb(p) + ' (' + fmt(p.v) + ')'; }
     mom = (d >= 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(1) + '%'; cls = d >= 0 ? 'up' : 'dn'; }
   const fullM = act.filter((o) => !partial(o)), avgM = fullM.length ? Math.round(sumA(fullM.map((o) => o.v)) / fullM.length) : null;
   const share = top && top.t > 0 && c.total ? Math.min(100, (top.t / c.total) * 100) : 0;
@@ -1001,7 +1021,7 @@ function buildReport(type) {
     R.title = 'ประจำวัน'; R.period = 'ประจำวัน' + DNF[dt.getDay()] + 'ที่ ' + d + ' ' + MF[m - 1] + ' พ.ศ. ' + YEAR;
     R.code = 'D-' + YEAR + pad(m) + pad(d); R.file = 'Service_daily_' + YEAR + '-' + pad(m) + '-' + pad(d);
     R.cols = ['จำนวน (ครั้ง)']; R.rows = mk((i) => [mo.daily[i][d - 1]]); fin();
-    const pd = new Date(y, m - 1, d - 1), pv = IT.map((_, i) => dvDate(pd, i));
+    const pd = new Date(y, m - 1, d - 1), pv = IT.map((_, i) => dvAny(pd, i)); // 1 ม.ค. เทียบ 31 ธ.ค. ปีก่อน
     if (pv[0] !== null) { R.prev = pv; R.prevLabel = 'วันก่อนหน้า'; R.cmp = cmpTxt(R.total, sumA(pv)); R.cmpBasis = 'วันก่อนหน้า (' + thD(pd) + ')'; }
     R.kpis = [['ยอดให้บริการรวมของวัน', fmt(R.total) + ' ครั้ง', IT.length + ' รายการ Service'], ['รายการที่มีการให้บริการ', R.ranked.length + ' / ' + IT.length, 'รายการ'], R.topK,
       cmpKpi('เทียบกับวันก่อนหน้า', R.cmp && (thD(pd) + ' = ' + fmt(sumA(pv)) + ' ครั้ง'))];
@@ -1020,8 +1040,8 @@ function buildReport(type) {
     R.code = 'W-' + (ds[0].getFullYear() + 543) + pad(ds[0].getMonth() + 1) + pad(ds[0].getDate()); R.file = 'Service_weekly_' + (ds[0].getFullYear() + 543) + '-' + pad(ds[0].getMonth() + 1) + '-' + pad(ds[0].getDate());
     // เทียบสัปดาห์ก่อน “เฉพาะวันเดียวกัน” ที่มีข้อมูลทั้งสองสัปดาห์ (สัปดาห์ปัจจุบันยังไม่ครบก็เทียบได้อย่างยุติธรรม)
     const pds = ds.map((x) => new Date(x.getFullYear(), x.getMonth(), x.getDate() - 7)), idx = known.map((k, j) => (k ? j : -1)).filter((j) => j >= 0);
-    if (idx.length >= 3 && idx.every((j) => dvDate(pds[j], 0) !== null)) { // ข้อมูลน้อยกว่า 3 วันยังไม่เปรียบเทียบแนวโน้ม
-      const pv = sumA(idx.map((j) => sumA(IT.map((_, i) => dvDate(pds[j], i)))));
+    if (idx.length >= 3 && idx.every((j) => dvAny(pds[j], 0) !== null)) { // ข้อมูลน้อยกว่า 3 วันยังไม่เปรียบเทียบแนวโน้ม
+      const pv = sumA(idx.map((j) => sumA(IT.map((_, i) => dvAny(pds[j], i)))));
       R.cmp = cmpTxt(R.total, pv); R.cmpBasis = idx.length === 7 ? 'สัปดาห์ก่อนหน้า' : 'ช่วงวันเดียวกันของสัปดาห์ก่อนหน้า (' + idx.length + ' วัน)'; R.cmpPrev = pv;
     }
     const kn = idx.length, pk = argmax(R.ct.map((v) => v || 0)); R.kn = kn;
@@ -1038,13 +1058,14 @@ function buildReport(type) {
     R.title = 'ประจำเดือน'; R.period = 'ประจำเดือน' + MF[mm - 1] + ' พ.ศ. ' + YEAR; R.code = 'M-' + YEAR + pad(mm); R.file = 'Service_monthly_' + YEAR + '-' + pad(mm);
     R.cols = ['จำนวน (ครั้ง)']; R.rows = mk((i) => [mo.counts[i]]); fin();
     const dn = el; // จำนวนวันที่ผ่านมาแล้วจริง (เดือนปัจจุบันที่ใช้ยอดแท็บรายปีก็ไม่ถูกนับเป็นเดือนเต็ม)
-    const full = dn === dIn(mm), pm = mm > 1 ? D.months[mm - 2] : null;
+    const full = dn === dIn(mm), pm = mm > 1 ? D.months[mm - 2] : D.prev ? D.prev.dec : null;
+    const pS = mm > 1 ? MS[mm - 2] : MS[11] + ' ' + (YEAR - 1), pF = mm > 1 ? MF[mm - 2] : MF[11] + ' ' + (YEAR - 1), pDn = mm > 1 ? dIn(mm - 1) : 31; // ป้ายชื่อเดือนก่อน (ม.ค. → ธ.ค. ปีก่อน)
     // เทียบเดือนก่อน: เดือนครบ = ยอดรวม · เดือนยังไม่จบ = ช่วงวันที่ 1–N เท่ากัน (ถ้ามีรายวัน) หรือเฉลี่ยต่อวัน
     if (dn > 0 && dn < 3 && !full) R.cmpWhy = 'ข้อมูลในเดือนนี้ยังไม่ถึง 3 วัน จึงยังไม่เปรียบเทียบ';
     if (pm && pm.src !== 'none' && dn >= 3) {
-      if (full) { R.prev = pm.counts.map((v) => [v]); R.prevLabel = MS[mm - 2]; R.cmp = cmpTxt(R.total, sumA(pm.counts)); R.cmpBasis = 'เดือน' + MF[mm - 2]; R.cmpPrev = sumA(pm.counts); }
-      else if (pm.daily) { const n = Math.min(dn, dIn(mm - 1)), pv = IT.map((_, i) => sumA(pm.daily[i].slice(0, n))); R.prev = pv.map((v) => [v]); R.prevLabel = MS[mm - 2] + ' 1–' + n; R.cmp = cmpTxt(R.total, sumA(pv)); R.cmpBasis = 'ช่วงวันที่ 1–' + n + ' ของเดือน' + MF[mm - 2]; R.cmpPrev = sumA(pv); }
-      else { const a = R.total / dn, b = sumA(pm.counts) / dIn(mm - 1); R.cmp = cmpTxt(Math.round(a * 10), Math.round(b * 10)); R.cmp.word = R.cmp.word.replace(/[\d,]+ ครั้ง/, fmt1(Math.abs(a - b)) + ' ครั้ง/วัน'); R.cmpBasis = 'ค่าเฉลี่ยต่อวันของเดือน' + MF[mm - 2] + ' (' + fmt1(b) + ' ครั้ง/วัน)'; R.cmpPrev = null; R.cmpAvg = true; }
+      if (full) { R.prev = pm.counts.map((v) => [v]); R.prevLabel = pS; R.cmp = cmpTxt(R.total, sumA(pm.counts)); R.cmpBasis = 'เดือน' + pF; R.cmpPrev = sumA(pm.counts); }
+      else if (pm.daily) { const n = Math.min(dn, pDn), pv = IT.map((_, i) => sumA(pm.daily[i].slice(0, n))); R.prev = pv.map((v) => [v]); R.prevLabel = pS + ' 1–' + n; R.cmp = cmpTxt(R.total, sumA(pv)); R.cmpBasis = 'ช่วงวันที่ 1–' + n + ' ของเดือน' + pF; R.cmpPrev = sumA(pv); }
+      else { const a = R.total / dn, b = sumA(pm.counts) / pDn; R.cmp = cmpTxt(Math.round(a * 10), Math.round(b * 10)); R.cmp.word = R.cmp.word.replace(/[\d,]+ ครั้ง/, fmt1(Math.abs(a - b)) + ' ครั้ง/วัน'); R.cmpBasis = 'ค่าเฉลี่ยต่อวันของเดือน' + pF + ' (' + fmt1(b) + ' ครั้ง/วัน)'; R.cmpPrev = null; R.cmpAvg = true; }
       R.prevSingle = R.prev ? R.prev.map((x) => x[0]) : null;
     }
     R.kpis = [['ยอดให้บริการรวมของเดือน', fmt(R.total) + ' ครั้ง', full ? 'ครบทั้งเดือน ' + dn + ' วัน' : 'ข้อมูล ' + dn + ' วัน (ถึงวันที่ ' + dn + ')'], ['เฉลี่ยต่อวัน', dn ? fmt1(R.total / dn) + ' ครั้ง' : '-', 'ยอดรวม ÷ ' + dn + ' วัน'], R.topK];
@@ -1056,7 +1077,8 @@ function buildReport(type) {
       R.appendix = { mm, days: L, rows: IT.map((it, i) => ({ i, no: it.no, name: it.name, v: L.map((x, k) => (x.v === null ? null : mo.daily[i][k])), t: R.rows[i].t })) };
     } else R.notes.push('เดือนนี้ใช้ยอดจากแท็บรายปี จึงไม่มีรายละเอียดรายวัน');
     R.kpis.push(cmpKpi('เทียบกับเดือนก่อนหน้า', R.cmp && (R.cmpAvg ? R.cmpBasis : R.cmpBasis + ' = ' + fmt(R.cmpPrev) + ' ครั้ง')));
-    if (pm && pm.src === 'yearly') R.notes.push('ยอดเดือน' + MF[mm - 2] + ' (ช่วงก่อนหน้า) มาจากแท็บรายปี');
+    if (pm && pm.src === 'yearly') R.notes.push('ยอดเดือน' + pF + ' (ช่วงก่อนหน้า) มาจากแท็บรายปี');
+    if (mm === 1 && R.cmp) R.notes.push('เดือนก่อนหน้าของมกราคม คือ ธันวาคม ' + (YEAR - 1) + ' (ดึงจากไฟล์ชีตปี ' + (YEAR - 1) + ' อัตโนมัติ)');
     R.chart = topChart(); R.dn = dn;
   } else {
     if (D.months.every((x) => x.src === 'none')) throw new Error('ยังไม่มีข้อมูลของปี ' + YEAR + ' ในชีต');
@@ -1069,6 +1091,17 @@ function buildReport(type) {
     R.peak = R.ct[pk] > 0 ? 'เดือน' + MF[pk] + ' (' + fmt(R.ct[pk]) + ' ครั้ง)' : null; R.act = act;
     const lo = R.ct.map((v, k) => ({ v, k })).filter((x) => x.v > 0).sort((a, b) => a.v - b.v)[0]; if (lo && act >= 3) R.low = 'เดือน' + MF[lo.k] + ' (' + fmt(lo.v) + ' ครั้ง)';
     R.chart = { kind: 'v', title: 'ยอดให้บริการรวมรายเดือน', list: R.ct.map((v, k) => ({ l: MS[k], v: D.months[k].src === 'none' ? null : v })) };
+    // เทียบปีก่อน “ช่วงเดียวกัน”: นับเฉพาะเดือนที่จบแล้วและมีข้อมูลทั้งสองปี (ไม่เอาเดือนที่ยังไม่จบไปเทียบกับเดือนเต็ม)
+    const P = D.prev, T0 = tdy(), curY = YEAR === T0.getFullYear() + 543;
+    if (P) {
+      const ks = D.months.filter((x) => x.src !== 'none' && P.monthSrc[x.m - 1] !== 'none' && !(curY && x.m >= T0.getMonth() + 1)).map((x) => x.m - 1);
+      if (ks.length) {
+        const a = sumA(ks.map((k) => R.ct[k])), b = sumA(ks.map((k) => P.monthTotals[k]));
+        const rg = ks.length === 12 ? 'ทั้งปี' : 'ช่วง ' + (ks.length === ks[ks.length - 1] - ks[0] + 1 ? MS[ks[0]] + (ks.length > 1 ? '–' + MS[ks[ks.length - 1]] : '') : ks.map((k) => MS[k]).join(', '));
+        R.cmp = cmpTxt(a, b); R.cmpBasis = 'ปี ' + P.year + ' ' + rg; R.cmpPrev = b; R.cmpCur = a; R.cmpRg = rg;
+      } else R.cmpWhy = 'ยังไม่มีเดือนที่จบแล้วสำหรับเทียบกับปี ' + P.year;
+      R.kpis.push(cmpKpi('เทียบกับปีก่อน', R.cmp && (R.cmpBasis + ' = ' + fmt(R.cmpPrev) + ' ครั้ง')));
+    }
     const y2 = D.months.filter((x) => x.src === 'yearly').map((x) => MS[x.m - 1]); if (y2.length) R.notes.push('† ' + y2.join(', ') + ' = ยอดจากแท็บรายปี · เดือนอื่นคำนวณจากแท็บรายเดือน');
   }
   (D.warnings || []).filter((w) => w.type === 'mismatch').forEach((w) => { if (type === 'year' || (type === 'month' && w.m === +$('#rm').value)) R.notes.push(w.msg); });
@@ -1083,7 +1116,8 @@ function buildReport(type) {
     I.push(`ยอดการให้บริการรวม ${fmt(R.total)} ครั้ง มีการให้บริการ ${R.ranked.length} รายการ จากทั้งหมด ${IT.length} รายการ`);
     const t3 = R.ranked.slice(0, 3); I.push(`รายการที่ให้บริการสูงสุด${t3.length > 1 ? ' ' + t3.length + ' อันดับแรก ได้แก่ ' : 'คือ '}` + t3.map((r) => `${r.name} ${fmt(r.t)} ครั้ง (${pct(r.t, R.total)})`).join(', '));
     if (t3[0] && t3[0].t / R.total > 0.5 && R.ranked.length > 1) I.push(`${t3[0].name} มีสัดส่วนมากกว่าครึ่งหนึ่งของยอดรวม (${pct(t3[0].t, R.total)})`);
-    if (R.cmp) I.push(R.cmp.dir === 0 ? `ยอดรวมเท่ากับ${R.cmpBasis}` : `ยอดรวม${R.cmp.word}${R.cmpBasis}`);
+    if (R.cmp && R.cmpRg) I.push(`ยอดรวม${R.cmpRg === 'ทั้งปี' ? 'ทั้งปี' : R.cmpRg} ${fmt(R.cmpCur)} ครั้ง ` + (R.cmp.dir === 0 ? `เท่ากับ${R.cmpBasis}` : `${R.cmp.word}${R.cmpBasis}`) + ` (${fmt(R.cmpPrev)} ครั้ง)`);
+    else if (R.cmp) I.push(R.cmp.dir === 0 ? `ยอดรวมเท่ากับ${R.cmpBasis}` : `ยอดรวม${R.cmp.word}${R.cmpBasis}`);
     if (R.peak) I.push((type === 'year' ? 'เดือนที่ให้บริการสูงสุด คือ ' : 'วันที่ให้บริการสูงสุด คือ ') + R.peak + (R.low ? ' และต่ำสุด คือ ' + R.low : ''));
     if (type === 'month' && R.dn) I.push(`ค่าเฉลี่ยการให้บริการ ${fmt1(R.total / R.dn)} ครั้งต่อวัน`);
     const z = R.rows.length - R.ranked.length; if (z) I.push(`ไม่มีการให้บริการ ${z} รายการ`);
